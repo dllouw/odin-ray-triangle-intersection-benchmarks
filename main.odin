@@ -482,9 +482,11 @@ main :: proc () {
         return a.value > b.value
     })
 
-    fmt.printfln("--------------------------------------------------------------------------------")
     reference := benchmark_opts["canonical_f32"]
     reference_duration := time.duration_milliseconds(reference.duration)
+
+    fmt.printfln("  Reference Duration: {} (ms)", reference_duration)
+    fmt.printfln("--------------------------------------------------------------------------------")
 
     for res in sort_results {
         name := res.name

@@ -2,8 +2,8 @@ version: 3
 
 vars:
   # opt: -o:none
-  # opt: -o:minimal
-  opt: -o:speed
+  opt: -o:minimal
+  # opt: -o:speed
   # opt: -o:aggressive
 
 tasks:
