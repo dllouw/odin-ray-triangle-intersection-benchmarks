@@ -15,6 +15,8 @@ import "core:time"
 dot   :: linalg.dot
 cross :: linalg.cross
 
+// ---------------------------------------------------------------------------- //
+
 Triangle :: struct (T: typeid) {
     a, b, c: [3]T
 }
@@ -29,6 +31,8 @@ Ray :: struct (T: typeid) {
     origin: [3]f32,
     vector: [3]f32,
 }
+
+// ---------------------------------------------------------------------------- //
 
 // Direct translation of CPP from https://en.wikipedia.org/wiki/M%C3%B6ller%E2%80%93Trumbore_intersection_algorithm
 moeller_trumbore_canonical :: proc "contextless" (ray: Ray($T), triangle: Triangle(T)) -> ([3]T, bool) where intrinsics.type_is_float(T) {
@@ -172,7 +176,7 @@ bench_canonical_f32 :: proc(options: ^time.Benchmark_Options, allocator: runtime
     user_data := cast(^Benchmark_User_Data(f32)) options.user_data;
     triangles := user_data.triangles
     ray       := user_data.ray
-    output := slice.reinterpret([][3]f32, options.output)
+    output    := slice.reinterpret([][3]f32, options.output)
     options.count     += len(triangles)
     options.processed += len(triangles) * size_of(Triangle(f32))
     for triangle, i in triangles {
@@ -189,7 +193,7 @@ bench_canonical_f32_force_inline :: proc(options: ^time.Benchmark_Options, alloc
     user_data := cast(^Benchmark_User_Data(f32)) options.user_data;
     triangles := user_data.triangles
     ray       := user_data.ray
-    output := slice.reinterpret([][3]f32, options.output)
+    output    := slice.reinterpret([][3]f32, options.output)
     options.count     += len(triangles)
     options.processed += len(triangles) * size_of(Triangle(f32))
     for triangle, i in triangles {
@@ -206,7 +210,7 @@ bench_decomposed_f32 :: proc(options: ^time.Benchmark_Options, allocator: runtim
     user_data := cast(^Benchmark_User_Data(f32)) options.user_data;
     triangles := user_data.triangles
     ray       := user_data.ray
-    output := slice.reinterpret([][3]f32, options.output)
+    output    := slice.reinterpret([][3]f32, options.output)
     options.count     += len(triangles)
     options.processed += len(triangles) * size_of(Triangle(f32))
     for triangle, i in triangles {
@@ -259,12 +263,20 @@ bench_decomposed_f32_force_inline :: proc(options: ^time.Benchmark_Options, allo
 }
 
 bench_decomposed_f32_soa :: proc(options: ^time.Benchmark_Options, allocator: runtime.Allocator) -> (err: time.Benchmark_Error) {
-    fmt.printfln("bench_decomposed_f32_soa: start")
-    defer fmt.printfln("bench_decomposed_f32_soa: stop")
     user_data := cast(^Benchmark_User_Data_Decomposed(f32)) options.user_data;
     triangles := user_data.triangles
     ray       := user_data.ray
-    output := slice.reinterpret([][3]f32, options.output)
+    when SOA_OUTPUT {
+        output_f32 := slice.reinterpret([]f32, options.output)
+        n_triangles := len(output_f32) / 3
+        output := soa_zip(
+            x = output_f32[n_triangles*0:n_triangles*1],
+            y = output_f32[n_triangles*1:n_triangles*2],
+            z = output_f32[n_triangles*2:n_triangles*3],
+        )
+    } else {
+        output := slice.reinterpret([][3]f32, options.output)
+    }
     options.count     += len(triangles)
     options.processed += len(triangles) * size_of(Triangle(f32))
     for triangle, i in triangles {
@@ -281,7 +293,13 @@ bench_decomposed_f32_soa :: proc(options: ^time.Benchmark_Options, allocator: ru
             c_x, c_y, c_z,
         )
         if found {
-            output[i].xyz = { p_x, p_y, p_z }
+            when SOA_OUTPUT {
+                output.x[i] = p_x
+                output.y[i] = p_y
+                output.z[i] = p_z
+            } else {
+                output[i].xyz = { p_x, p_y, p_z }
+            }
             options.rounds += 1
         }
     }
@@ -289,12 +307,21 @@ bench_decomposed_f32_soa :: proc(options: ^time.Benchmark_Options, allocator: ru
 }
 
 bench_decomposed_f32_soa_force_inline :: proc(options: ^time.Benchmark_Options, allocator: runtime.Allocator) -> (err: time.Benchmark_Error) {
-    fmt.printfln("bench_decomposed_f32_soa: start")
-    defer fmt.printfln("bench_decomposed_f32_soa: stop")
     user_data := cast(^Benchmark_User_Data_Decomposed(f32)) options.user_data;
     triangles := user_data.triangles
     ray       := user_data.ray
-    output := slice.reinterpret([][3]f32, options.output)
+    SOA_OUTPUT :: true
+    when SOA_OUTPUT {
+        output_f32 := slice.reinterpret([]f32, options.output)
+        n_triangles := len(output_f32) / 3
+        output := soa_zip(
+            x = output_f32[n_triangles*0:n_triangles*1],
+            y = output_f32[n_triangles*1:n_triangles*2],
+            z = output_f32[n_triangles*2:n_triangles*3],
+        )
+    } else {
+        output := slice.reinterpret([][3]f32, options.output)
+    }
     options.count     += len(triangles)
     options.processed += len(triangles) * size_of(Triangle(f32))
     for triangle, i in triangles {
@@ -311,7 +338,13 @@ bench_decomposed_f32_soa_force_inline :: proc(options: ^time.Benchmark_Options, 
             c_x, c_y, c_z,
         )
         if found {
-            output[i].xyz = { p_x, p_y, p_z }
+            when SOA_OUTPUT {
+                output.x[i] = p_x
+                output.y[i] = p_y
+                output.z[i] = p_z
+            } else {
+                output[i].xyz = { p_x, p_y, p_z }
+            }
             options.rounds += 1
         }
     }
@@ -326,10 +359,13 @@ teaddown_canonical_f32 :: proc(options: ^time.Benchmark_Options, allocator: runt
     return .Okay
 }
 
+// ---------------------------------------------------------------------------- //
+
 TRIANGLE_COUNT :: 1_000_000
+VERBOSE_OUTPUT :: false
+SOA_OUTPUT     :: true // output for soa benchmarks is also soa
 
 main :: proc () {
-
 
     rng_state := rand.PCG_Random_State {}
     context.random_generator = rand.pcg_random_generator(&rng_state)
@@ -417,10 +453,11 @@ main :: proc () {
 
     fmt.printfln("--------------------------------------------------------------------------------")
     fmt.printfln("Benchmarking: Ray Triangle Intersection")
-    fmt.printfln("  OptimizationMode: {}", ODIN_OPTIMIZATION_MODE)
+    fmt.printfln("  Optimization Mode: {}", ODIN_OPTIMIZATION_MODE)
+    fmt.printfln("  SoA Output       : {} (when applicable)", SOA_OUTPUT)
     fmt.printfln("--------------------------------------------------------------------------------")
     fmt.printfln("RunTimeConfig:")
-    fmt.printfln("  TriangleCount: {}", TRIANGLE_COUNT)
+    fmt.printfln("  Triangle Count: {}", TRIANGLE_COUNT)
     fmt.printfln("--------------------------------------------------------------------------------")
     fmt.printfln("RunningBenchmarks:")
     for name, opts in benchmark_opts {
@@ -452,11 +489,16 @@ main :: proc () {
         megabytes_per_second := opts.megabytes_per_second
         rounds               := opts.rounds
 
-        fmt.printfln("benchmark: {:s}\t\t\t\t\t\t\t{}", name, "--- REFERENCE ---" if name == "canonical_f32" else "")
-        fmt.printfln("  [bench] duration (ms)        : {:.8v}\t(d={:+.3v}%%)", duration            , (duration             - reference_duration            ) / reference_duration             * 100)
-        fmt.printfln("  [bench] rounds_per_second    : {:7.1f}\t(d={:+.3v}%%)", rounds_per_second  , (rounds_per_second    - reference.rounds_per_second   ) / reference.rounds_per_second    * 100)
-        fmt.printfln("  [bench] megabytes_per_second : {:.8v}\t(d={:+.3v}%%)", megabytes_per_second, (megabytes_per_second - reference.megabytes_per_second) / reference.megabytes_per_second * 100)
-        fmt.printfln("  [check] triangles found      : {: 9v}\t{}", rounds              , "" if (rounds == reference.rounds) else "[ERROR --- Mismatch In Count]")
+        when VERBOSE_OUTPUT {
+            fmt.printfln("benchmark: {:s}\t\t\t\t\t\t\t{}", name, "--- REFERENCE ---" if name == "canonical_f32" else "")
+            fmt.printfln("  [bench] duration (ms)        : {:.8v}\t(d={:+.3v}%%)" , duration            , (duration             - reference_duration            ) / reference_duration             * 100)
+            fmt.printfln("  [bench] rounds_per_second    : {:7.1f}\t(d={:+.3v}%%)", rounds_per_second   , (rounds_per_second    - reference.rounds_per_second   ) / reference.rounds_per_second    * 100)
+            fmt.printfln("  [bench] megabytes_per_second : {:.8v}\t(d={:+.3v}%%)" , megabytes_per_second, (megabytes_per_second - reference.megabytes_per_second) / reference.megabytes_per_second * 100)
+            fmt.printfln("  [check] triangles found      : {: 9v}\t{}"            , rounds              , "" if (rounds == reference.rounds) else "[ERROR --- Mismatch In Count]")
+        } else {
+            duration_diff := (duration - reference_duration ) / reference_duration * 100
+            fmt.printfln("benchmark: {:40s}\t({:+.3f}%%)\t{}", name, duration_diff, "--- REFERENCE ---" if name == "canonical_f32" else "")
+        }
     }
     fmt.printfln("--------------------------------------------------------------------------------")
 }

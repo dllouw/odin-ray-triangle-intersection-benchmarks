@@ -1,7 +1,10 @@
 version: 3
 
 vars:
-  opt: # -o:speed
+  # opt: -o:none
+  # opt: -o:minimal
+  opt: -o:speed
+  # opt: -o:aggressive
 
 tasks:
   run:
