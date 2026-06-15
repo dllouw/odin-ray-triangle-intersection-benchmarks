@@ -9,6 +9,8 @@ import "core:math/linalg"
 
 import "core:math/rand"
 
+import "core:sys/info"
+import "core:mem"
 import "core:fmt"
 import "core:time"
 
@@ -453,19 +455,22 @@ main :: proc () {
 
     fmt.printfln("--------------------------------------------------------------------------------")
     fmt.printfln("Benchmarking: Ray Triangle Intersection")
+    cpu_name  := info.cpu_name()
+    total_ram, free_ram, _, _, _ := info.ram_stats()
+    fmt.printfln("  CPU              : {}", cpu_name)
+    fmt.printfln("  RAM              : Total Ram {}Gb / Free Ram {}Gb", total_ram / mem.Gigabyte, free_ram / mem.Gigabyte)
     fmt.printfln("  Optimization Mode: {}", ODIN_OPTIMIZATION_MODE)
     fmt.printfln("  SoA Output       : {} (when applicable)", SOA_OUTPUT)
-    fmt.printfln("--------------------------------------------------------------------------------")
     fmt.printfln("RunTimeConfig:")
     fmt.printfln("  Triangle Count: {}", TRIANGLE_COUNT)
     fmt.printfln("--------------------------------------------------------------------------------")
-    fmt.printfln("RunningBenchmarks:")
+    fmt.printfln("Running:")
     for name, opts in benchmark_opts {
         fmt.printfln("  benchmark: {}", name)
         benchmark_errs[name] = time.benchmark(&benchmark_opts[name])
     }
     fmt.printfln("--------------------------------------------------------------------------------")
-    fmt.printfln("ResultsComparison:")
+    fmt.printfln("Comparison:")
 
     Sort_Result :: struct { name: string, value: f64 }
     sort_results := make([dynamic]Sort_Result)
