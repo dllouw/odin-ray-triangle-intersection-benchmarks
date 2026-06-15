@@ -1,0 +1,15 @@
+version: 3
+
+vars:
+  opt: -o:speed
+
+tasks:
+  run:
+    desc: "build and run the benchmarks"
+    cmds:
+      - odin run . {{.opt}}
+
+  build-asm:
+    desc: "build and run the benchmarks"
+    cmds:
+      - odin build . {{.opt}} -build-mode:asm
